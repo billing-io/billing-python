@@ -32,13 +32,24 @@ print(checkout.status)           # "pending"
 
 ## Resources
 
-The client exposes four resource namespaces that mirror the REST API:
+The client exposes the following resource namespaces that mirror the REST API:
 
 ```python
-client.checkouts   # create, list, get, get_status
-client.webhooks    # create, list, get, delete
-client.events      # list, get
-client.health      # get
+client.checkouts             # create, list, get, get_status
+client.webhooks              # create, list, get, delete
+client.events                # list, get
+client.customers             # create, list, get, update
+client.payment_methods       # create, list, update, delete, set_default
+client.payment_links         # create, list
+client.subscription_plans    # create, list, update
+client.subscriptions         # create, list, update
+client.subscription_renewals # list, retry
+client.entitlements          # create, list, update, delete, check
+client.payout_intents        # create, list, update, execute
+client.settlements           # list
+client.revenue_events        # list, accounting
+client.adjustments           # create, list
+client.health                # get
 ```
 
 ### Checkouts
@@ -99,12 +110,191 @@ event = client.events.get("evt_xyz789")
 print(event.type, event.data.status)
 ```
 
+### Customers
+
+```python
+# Create a customer
+customer = client.customers.create(
+    email="alice@example.com",
+    name="Alice",
+    metadata={"tier": "enterprise"},
+)
+
+# List customers
+page = client.customers.list(status="active", limit=10)
+
+# Get a single customer
+customer = client.customers.get("cus_abc123")
+
+# Update a customer
+customer = client.customers.update("cus_abc123", name="Alice Smith")
+```
+
+### Payment Methods
+
+```python
+# Add a payment method
+pm = client.payment_methods.create(
+    customer_id="cus_abc123",
+    type="wallet",
+    label="My TRON wallet",
+)
+
+# List payment methods for a customer
+page = client.payment_methods.list(customer_id="cus_abc123")
+
+# Set as default
+client.payment_methods.set_default("pm_xyz789")
+
+# Delete a payment method
+client.payment_methods.delete("pm_xyz789")
+```
+
+### Payment Links
+
+```python
+# Create a payment link
+link = client.payment_links.create(
+    amount_usd=25.00,
+    chain="tron",
+    token="USDT",
+)
+print(link.url)  # shareable payment URL
+
+# List payment links
+page = client.payment_links.list()
+```
+
+### Subscription Plans
+
+```python
+# Create a plan
+plan = client.subscription_plans.create(
+    name="Pro Monthly",
+    amount_usd=29.99,
+    chain="arbitrum",
+    token="USDC",
+    interval="month",
+)
+
+# List plans
+page = client.subscription_plans.list()
+
+# Archive a plan
+client.subscription_plans.update("plan_abc123", status="archived")
+```
+
+### Subscriptions
+
+```python
+# Subscribe a customer to a plan
+sub = client.subscriptions.create(
+    customer_id="cus_abc123",
+    plan_id="plan_abc123",
+)
+
+# List active subscriptions
+page = client.subscriptions.list(status="active")
+
+# Cancel a subscription
+client.subscriptions.update("sub_xyz789", status="cancelled")
+```
+
+### Subscription Renewals
+
+```python
+# List renewals
+page = client.subscription_renewals.list(subscription_id="sub_xyz789")
+
+# Retry a failed renewal
+renewal = client.subscription_renewals.retry("ren_abc123")
+```
+
+### Entitlements
+
+```python
+# Grant a feature entitlement
+ent = client.entitlements.create(
+    subscription_id="sub_xyz789",
+    feature_key="analytics",
+    value="premium",
+)
+
+# Check if a customer has access
+check = client.entitlements.check(
+    customer_id="cus_abc123",
+    feature_key="analytics",
+)
+print(check.has_access)  # True
+
+# List and delete
+page = client.entitlements.list(subscription_id="sub_xyz789")
+client.entitlements.delete("ent_abc123")
+```
+
+### Payout Intents
+
+```python
+# Create a payout
+payout = client.payout_intents.create(
+    amount_usd=500.00,
+    chain="tron",
+    token="USDT",
+    destination_address="T...",
+)
+
+# Execute the payout
+payout = client.payout_intents.execute("po_abc123")
+
+# List payouts
+page = client.payout_intents.list(status="executed")
+```
+
+### Settlements
+
+```python
+# List settlements
+page = client.settlements.list(payout_id="po_abc123")
+for s in page.data:
+    print(s.settlement_id, s.net_usd)
+```
+
+### Revenue Events
+
+```python
+# List revenue events
+page = client.revenue_events.list()
+
+# Get accounting summary for a period
+summary = client.revenue_events.accounting(
+    period_start="2025-01-01",
+    period_end="2025-01-31",
+)
+print(summary.net_revenue_usd)
+```
+
+### Adjustments
+
+```python
+# Create a refund adjustment
+adj = client.adjustments.create(
+    type="refund",
+    amount_usd=49.99,
+    source_id="co_1a2b3c4d5e",
+    source_type="checkout",
+    reason="Customer requested refund",
+)
+
+# List adjustments
+page = client.adjustments.list(type="refund")
+```
+
 ### Health
 
 ```python
 health = client.health.get()
 print(health.status)   # "healthy"
-print(health.version)  # "1.0.0"
+print(health.version)  # "2.0.0"
 ```
 
 ## Webhook verification

@@ -11,7 +11,7 @@ import requests
 
 from .errors import BillingIOError
 
-_SDK_VERSION = "1.0.0"
+_SDK_VERSION = "2.0.0"
 
 
 class _HTTPClient:
@@ -52,6 +52,15 @@ class _HTTPClient:
     ) -> Any:
         """Perform an authenticated POST request."""
         return self._request("POST", path, json=json, extra_headers=headers)
+
+    def patch(
+        self,
+        path: str,
+        json: Optional[Dict[str, Any]] = None,
+        headers: Optional[Dict[str, str]] = None,
+    ) -> Any:
+        """Perform an authenticated PATCH request."""
+        return self._request("PATCH", path, json=json, extra_headers=headers)
 
     def delete(self, path: str) -> None:
         """Perform an authenticated DELETE request (expects 204 No Content)."""
